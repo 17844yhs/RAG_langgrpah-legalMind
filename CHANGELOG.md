@@ -7,6 +7,11 @@
 
 ## [未发布]
 
+### 新增（2026-12-01）
+
+- **🏢 Hermsgx 数字员工平台（前端产品形态升级）**：主页重塑为任务式工作台（[Workbench.vue](frontend/src/views/Workbench.vue)，Trae Agent 双栏交互）——每个对话=独立任务（自选大模型/MCP，首条消息创建任务并锁定配置），左侧任务列表+「员工名册」入口，工作流卡片映射 LangGraph stage 事件（mock）；新增**员工名册页 `/agents`**（[Employees.vue](frontend/src/views/Employees.vue)）——代码编排固定员工卡片：LangGraph 流程节点链可视化（pill 节点+SVG 箭头+↺回环）、技术栈徽标、整卡点击跳转专属工作台；新增 **GraphClaw 页 `/graphclaw`**（[GraphClaw.vue](frontend/src/views/GraphClaw.vue)）——通用编排 Agent 的定时任务+技能装配（mock，TODO-BE 标注接口约定）；[App.vue](frontend/src/App.vue) 四态路由上下文（workbench/roster/graphclaw/legal）驱动顶栏标签/菜单/返回入口。后端接入点：`/api/v1/graphclaw/tasks`、`/api/v1/graphclaw/skills`
+- **🎨 深浅色主题系统**：[ThemeToggle.vue](frontend/src/components/ThemeToggle.vue) 太阳/月亮切换；[main.js](frontend/src/main.js) 挂载前初始化 `data-theme`（localStorage 手动选择 > 系统偏好，未手动选时实时跟随系统变化）防暗色用户首帧闪白；[style.css](frontend/src/style.css) 暗色变量收敛为 `:root[data-theme='dark']` 单份声明
+
 ### 新增（2026-10-08）
 
 - **🚫 R3 ｜ 空检索显式拒答声明**：`qa_agent.build_messages` 检索结果为空（rerank 阈值滤光）时，不再渲染空数据区硬答，改注入"检索声明（本次未命中知识库）"——告知用户知识库未覆盖 + 禁止引用具体法条编号与案号（无依据即编造）+ 建议线下渠道。选声明式兜底而非硬拒答（法律咨询体验与安全的平衡）；轻单测 ×2（`test_qa_build_messages.py`，9 passed）

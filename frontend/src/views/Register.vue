@@ -62,9 +62,9 @@ async function handleRegister() {
 <template>
   <div class="auth-page">
     <div class="auth-card">
-      <div class="auth-badge">法</div>
+      <div class="auth-badge">H</div>
       <h2 class="auth-title mb-1.5">创建账号</h2>
-      <p class="text-sm text-center mb-7" :style="{ color: 'var(--text-secondary)' }">注册法律咨询助手账号</p>
+      <p class="text-sm text-center mb-7" :style="{ color: 'var(--text-secondary)' }">注册 Hermsgx 数字员工平台</p>
 
       <form @submit.prevent="handleRegister" class="space-y-4">
         <div>

@@ -46,7 +46,7 @@ async function handleLogin() {
       captcha_id: captchaId.value,
       captcha_code: captchaCode.value,
     })
-    const redirect = route.query.redirect || '/chat'
+    const redirect = route.query.redirect || '/'
     router.push(redirect)
   } catch (e) {
     error.value = e.response?.data?.detail || '登录失败，请重试'
@@ -60,9 +60,9 @@ async function handleLogin() {
 <template>
   <div class="auth-page">
     <div class="auth-card">
-      <div class="auth-badge">法</div>
+      <div class="auth-badge">H</div>
       <h2 class="auth-title mb-1.5">欢迎回来</h2>
-      <p class="text-sm text-center mb-7" :style="{ color: 'var(--text-secondary)' }">登录您的法律咨询助手账号</p>
+      <p class="text-sm text-center mb-7" :style="{ color: 'var(--text-secondary)' }">登录 Hermsgx 数字员工平台</p>
 
       <form @submit.prevent="handleLogin" class="space-y-4">
         <div>

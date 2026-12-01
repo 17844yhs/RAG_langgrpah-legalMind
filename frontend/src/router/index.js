@@ -3,8 +3,23 @@ import { createRouter, createWebHistory } from 'vue-router'
 const routes = [
   {
     path: '/',
-    name: 'Home',
+    name: 'Workbench',
+    component: () => import('../views/Workbench.vue'),
+  },
+  {
+    path: '/legal',
+    name: 'LegalHome',
     component: () => import('../views/Home.vue'),
+  },
+  {
+    path: '/graphclaw',
+    name: 'GraphClaw',
+    component: () => import('../views/GraphClaw.vue'),
+  },
+  {
+    path: '/agents',
+    name: 'Employees',
+    component: () => import('../views/Employees.vue'),
   },
   {
     path: '/login',
@@ -58,7 +73,7 @@ router.beforeEach((to, from, next) => {
   if (to.meta.requiresAuth && !token) {
     next({ name: 'Login' })
   } else if ((to.name === 'Login' || to.name === 'Register') && token) {
-    next({ name: 'Home' })
+    next({ name: 'Workbench' })
   } else {
     next()
   }
