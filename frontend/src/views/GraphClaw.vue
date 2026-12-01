@@ -1,16 +1,21 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
+// ═══════════════════════════════════════════════════════════════
+// GraphClaw — 通用编排 Agent，工作台内嵌双视图（侧栏 ?tab= 驱动）：
+//   ?tab=tasks  → 定时任务（默认，直接访问 /graphclaw 也是它）
+//   ?tab=skills → 技能连接器（内含 Skills / MCP / 插件 三个 tab）
+// 数据为前端 mock，后端接入点已标注（TODO-BE），接口就位后替换即可。
+// ═══════════════════════════════════════════════════════════════
+
+const route = useRoute()
 const auth = useAuthStore()
 
-// ═══════════════════════════════════════════════════════════════
-// GraphClaw — 通用编排 Agent（可装配 MCP / Skills / 工具）
-// 当前版本：定时任务 + 技能 两个功能点，数据为前端 mock，
-// 后端接入点已标注（TODO-BE），接口就位后替换为 API 调用即可。
-// ═══════════════════════════════════════════════════════════════
+const view = computed(() => (route.query.tab === 'skills' ? 'skills' : 'tasks'))
 
-// ── 定时任务（TODO-BE: GET/POST/PATCH /api/v1/graphclaw/tasks）──
+// ── 定时任务（TODO-BE: GET/POST/PATCH/DELETE /api/v1/graphclaw/tasks）──
 // CronTask: { id, name, schedule(展示文案，后端存 cron 表达式),
 //             instruction(到点执行的指令), enabled, next_run,
 //             last_result: 'success'|'failed'|'pending' }
@@ -54,210 +59,296 @@ function removeTask(t) {
 
 const resultLabel = { success: '上次成功', failed: '上次失败', pending: '待执行' }
 
-// ── 技能（TODO-BE: GET/POST /api/v1/graphclaw/skills）──
-// Skill: { id, name, type: 'MCP'|'Skill'|'Tool', desc, enabled }
-const skills = ref([
-  { id: 's1', name: '法律检索 MCP', type: 'MCP', desc: '连接 LegalMind 知识库：4310 条法条 + 44 篇案例全文', enabled: true },
-  { id: 's2', name: '网页搜索', type: 'Tool', desc: '实时联网检索，获取最新资讯与政策动态', enabled: true },
-  { id: 's3', name: '文档生成 Skill', type: 'Skill', desc: '按模板产出结构化 Word/PDF 文书', enabled: false },
-  { id: 's4', name: '邮件通知 MCP', type: 'MCP', desc: '任务完成后向指定邮箱推送结果摘要', enabled: false },
+const tasksOn = computed(() => tasks.value.filter(t => t.enabled).length)
+
+// ── 技能连接器（TODO-BE: GET/PATCH /api/v1/graphclaw/skills）──
+// Connector: { id, name, type: 'MCP'|'Skill'|'Tool'|'Plugin', scope: 'local'|'remote'(MCP/Tool), desc, enabled }
+const connectors = ref([
+  { id: 's1', name: '文档生成 Skill', type: 'Skill', desc: '按模板产出结构化 Word/PDF 文书', enabled: false },
+  { id: 'm1', name: '法律检索 MCP', type: 'MCP', scope: 'local', desc: '连接 LegalMind 知识库：4310 条法条 + 44 篇案例全文', enabled: true },
+  { id: 'm4', name: '本地文件 MCP', type: 'MCP', scope: 'local', desc: '读写本地工作区文件，供 RAG 检索与文书生成取材', enabled: false },
+  { id: 'm2', name: '邮件通知 MCP', type: 'MCP', scope: 'remote', desc: '任务完成后向指定邮箱推送结果摘要', enabled: false },
+  { id: 'm3', name: '网页搜索', type: 'Tool', scope: 'remote', desc: '实时联网检索，获取最新资讯与政策动态', enabled: true },
+  { id: 'p1', name: '代码解释器', type: 'Plugin', desc: '沙箱执行 Python，用于数据统计与文件处理', enabled: false },
+  { id: 'p2', name: '图表生成', type: 'Plugin', desc: '将数据渲染为可视化图表（折线/柱状/饼图）', enabled: false },
+  { id: 'p3', name: 'OCR 识别', type: 'Plugin', desc: '扫描件与图片中的文字提取，支持表格还原', enabled: false },
 ])
 
-const typeStyle = {
-  MCP: { backgroundColor: 'rgba(44, 82, 130, 0.12)', color: 'var(--primary-light)' },
-  Skill: { backgroundColor: 'rgba(201, 168, 76, 0.15)', color: 'var(--nav-active)' },
-  Tool: { backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' },
+// 技能连接器内部三 tab：Skills / MCP / 插件
+const skillTab = ref('skills')
+const tabDefs = [
+  { key: 'skills', label: 'Skills' },
+  { key: 'mcp', label: 'MCP' },
+  { key: 'plugins', label: '插件' },
+]
+const tabFilter = { skills: ['Skill'], mcp: ['MCP', 'Tool'], plugins: ['Plugin'] }
+
+// Trae 市场式搜索：按名称/描述过滤当前 tab
+const search = ref('')
+function hit(c) {
+  const q = search.value.trim().toLowerCase()
+  return !q || (c.name + ' ' + c.desc).toLowerCase().includes(q)
 }
 
-function toggleSkill(s) {
-  s.enabled = !s.enabled
+const shownConnectors = computed(() =>
+  connectors.value.filter(c => tabFilter[skillTab.value].includes(c.type) && hit(c))
+)
+
+// MCP tab 分本地/远程两组（Tool 归远程连接器）
+const mcpGroups = computed(() => {
+  const items = shownConnectors.value
+  return [
+    { key: 'local', label: '本地 MCP', hint: '本机进程直连', items: items.filter(c => c.scope === 'local') },
+    { key: 'remote', label: '远程 MCP', hint: 'HTTP / SSE 服务', items: items.filter(c => c.scope === 'remote') },
+  ].filter(g => g.items.length)
+})
+
+const scopeLabel = { local: '本地', remote: '远程' }
+
+const tabMeta = computed(() =>
+  tabDefs.map(t => ({
+    ...t,
+    total: connectors.value.filter(c => tabFilter[t.key].includes(c.type)).length,
+    on: connectors.value.filter(c => tabFilter[t.key].includes(c.type) && c.enabled).length,
+  }))
+)
+
+function toggleConnector(c) {
+  c.enabled = !c.enabled
   // TODO-BE: PATCH /skills/{id}/toggle
 }
-
-const stats = computed(() => ({
-  tasksOn: tasks.value.filter(t => t.enabled).length,
-  skillsOn: skills.value.filter(s => s.enabled).length,
-}))
 </script>
 
 <template>
   <div>
-    <!-- ==================== Hero（WorkBuddy 风格：居中标题） ==================== -->
-    <section class="max-w-4xl mx-auto px-4 pt-14 pb-8 text-center">
-      <div
-        class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium tracking-wider uppercase mb-5"
-        :style="{ backgroundColor: 'rgba(201, 168, 76, 0.12)', color: 'var(--nav-active)', border: '1px solid rgba(201, 168, 76, 0.3)' }"
-      >
-        <span class="w-1.5 h-1.5 rounded-full" :style="{ backgroundColor: 'var(--accent)' }"></span>
-        通用编排 Agent
-      </div>
-
-      <h1 class="font-serif text-4xl md:text-5xl font-bold mb-4" :style="{ color: 'var(--text)' }">
-        GraphClaw，帮你做
-      </h1>
-      <p class="text-base md:text-lg mb-8" :style="{ color: 'var(--text-secondary)' }">
-        能装 <b>MCP</b>、<b>Skills</b> 与工具的开放智能体——把重复工作交给定时任务，把能力装进技能库。
-      </p>
-
-      <!-- 对话输入框（占位）：对话能力后接，先立住版面 -->
-      <div
-        class="rounded-2xl border px-5 py-4 text-left text-sm"
-        :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)', color: 'var(--text-muted)' }"
-      >
-        今天帮你做些什么？<span class="opacity-70">/ 调用技能与指令 · 对话能力即将上线</span>
-      </div>
-
-      <!-- 速览统计 -->
-      <div class="flex items-center justify-center gap-6 mt-5 text-sm" :style="{ color: 'var(--text-secondary)' }">
-        <span>定时任务 <b :style="{ color: 'var(--nav-active)' }">{{ stats.tasksOn }}</b> 项运行中</span>
-        <span class="w-px h-4" :style="{ backgroundColor: 'var(--border)' }"></span>
-        <span>技能 <b :style="{ color: 'var(--nav-active)' }">{{ stats.skillsOn }}</b> 项已启用</span>
-      </div>
-    </section>
-
-    <!-- ==================== 双功能块 ==================== -->
-    <section class="max-w-6xl mx-auto px-4 pb-16 grid lg:grid-cols-2 gap-5 items-start">
-      <!-- ── 定时任务 ── -->
-      <div class="rounded-2xl border" :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }">
-        <div class="flex items-center justify-between px-5 py-4 border-b" :style="{ borderColor: 'var(--border)' }">
+    <!-- ==================== 定时任务视图 ==================== -->
+    <template v-if="view === 'tasks'">
+      <section class="max-w-4xl mx-auto px-4 pt-12 pb-6">
+        <div
+          class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium tracking-wider uppercase mb-4"
+          :style="{ backgroundColor: 'rgba(37, 99, 235, 0.12)', color: 'var(--nav-active)', border: '1px solid rgba(37, 99, 235, 0.3)' }"
+        >
+          <span class="w-1.5 h-1.5 rounded-full" :style="{ backgroundColor: 'var(--accent)' }"></span>
+          GraphClaw · 定时任务
+        </div>
+        <div class="flex items-end justify-between flex-wrap gap-3">
           <div>
-            <h2 class="font-serif text-base font-bold m-0" :style="{ color: 'var(--text)' }">定时任务</h2>
-            <p class="text-xs m-0 mt-0.5" :style="{ color: 'var(--text-muted)' }">到点自动执行，结果可回传邮件/工作台</p>
+            <h1 class="font-serif text-3xl font-bold m-0" :style="{ color: 'var(--text)' }">到点自动执行</h1>
+            <p class="text-sm mt-2 mb-0" :style="{ color: 'var(--text-secondary)' }">
+              把重复工作交给时间——检索、汇总、推送都可以排期，结果回传邮件 / 工作台。
+            </p>
           </div>
-          <button
-            @click="showTaskForm = !showTaskForm"
-            class="text-sm px-3 py-1.5 rounded-lg text-white cursor-pointer no-underline"
-            :style="{ background: 'linear-gradient(135deg, var(--primary), var(--primary-light))' }"
-          >{{ showTaskForm ? '收起' : '+ 新建任务' }}</button>
-        </div>
-
-        <!-- 新建任务内联表单（mock 提交） -->
-        <div v-if="showTaskForm" class="px-5 py-4 border-b space-y-2.5" :style="{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-secondary)' }">
-          <input
-            v-model="taskForm.name"
-            placeholder="任务名称（如：每日法规快报）"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-          />
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              v-for="opt in scheduleOptions"
-              :key="opt"
-              @click="taskForm.schedule = opt"
-              class="text-xs px-2.5 py-1 rounded-full border cursor-pointer"
-              :style="taskForm.schedule === opt
-                ? { borderColor: 'var(--accent)', color: 'var(--nav-active)', backgroundColor: 'rgba(201, 168, 76, 0.12)' }
-                : { borderColor: 'var(--border)', color: 'var(--text-muted)' }"
-            >{{ opt }}</button>
+          <div class="text-sm pb-1" :style="{ color: 'var(--text-secondary)' }">
+            <b class="text-lg" :style="{ color: 'var(--nav-active)' }">{{ tasksOn }}</b>
+            <span class="ml-1">/ {{ tasks.length }} 项运行中</span>
           </div>
-          <textarea
-            v-model="taskForm.instruction"
-            rows="2"
-            placeholder="到点执行的指令（如：检索最新法规并生成摘要）"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none resize-none"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-          ></textarea>
-          <button
-            @click="addTask"
-            class="w-full py-2 rounded-lg text-sm font-semibold text-white cursor-pointer"
-            :style="{ background: 'linear-gradient(135deg, var(--primary), var(--primary-light))' }"
-          >创建任务</button>
         </div>
+      </section>
 
-        <ul class="m-0 p-0 list-none">
-          <li
-            v-for="t in tasks"
-            :key="t.id"
-            class="px-5 py-3.5 border-b last:border-b-0 flex items-center gap-3"
-            :style="{ borderColor: 'var(--border)' }"
-          >
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-medium" :style="{ color: t.enabled ? 'var(--text)' : 'var(--text-muted)' }">{{ t.name }}</span>
-                <span
-                  class="text-xs px-2 py-0.5 rounded-md"
-                  :style="{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }"
-                >{{ t.schedule }}</span>
-                <span
-                  class="text-xs px-2 py-0.5 rounded-md"
-                  :style="t.last_result === 'success'
-                    ? { backgroundColor: 'rgba(47, 133, 90, 0.12)', color: '#2f855a' }
-                    : t.last_result === 'failed'
-                      ? { backgroundColor: 'rgba(220, 38, 38, 0.1)', color: '#dc2626' }
-                      : { backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)' }"
-                >{{ resultLabel[t.last_result] }}</span>
-              </div>
-              <p class="text-xs m-0 mt-1 truncate" :style="{ color: 'var(--text-muted)' }">
-                {{ t.instruction }} · 下次：{{ t.next_run }}
-              </p>
+      <section class="max-w-4xl mx-auto px-4 pb-14">
+        <div class="rounded-2xl border" :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }">
+          <div class="flex items-center justify-between px-5 py-4 border-b" :style="{ borderColor: 'var(--border)' }">
+            <div>
+              <h2 class="font-serif text-base font-bold m-0" :style="{ color: 'var(--text)' }">任务列表</h2>
+              <p class="text-xs m-0 mt-0.5" :style="{ color: 'var(--text-muted)' }">到点自动执行，结果可回传邮件/工作台</p>
             </div>
-            <!-- 启停开关 -->
             <button
-              @click="toggleTask(t)"
-              class="w-9 h-5 rounded-full relative shrink-0 cursor-pointer border-0 transition-colors"
-              :style="{ backgroundColor: t.enabled ? 'var(--primary-light)' : 'var(--bg-tertiary)' }"
-              :title="t.enabled ? '暂停任务' : '启用任务'"
-            >
-              <span
-                class="absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-all"
-                :style="{ left: t.enabled ? '18px' : '3px', boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }"
-              ></span>
-            </button>
-            <button
-              @click="removeTask(t)"
-              class="text-xs px-1.5 cursor-pointer shrink-0 border-0 bg-transparent"
-              :style="{ color: 'var(--text-muted)' }"
-              title="删除任务"
-            >✕</button>
-          </li>
-        </ul>
-      </div>
-
-      <!-- ── 技能 ── -->
-      <div class="rounded-2xl border" :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }">
-        <div class="flex items-center justify-between px-5 py-4 border-b" :style="{ borderColor: 'var(--border)' }">
-          <div>
-            <h2 class="font-serif text-base font-bold m-0" :style="{ color: 'var(--text)' }">技能库</h2>
-            <p class="text-xs m-0 mt-0.5" :style="{ color: 'var(--text-muted)' }">MCP 连接器 · Skills · 工具，装上即用</p>
+              @click="showTaskForm = !showTaskForm"
+              class="text-sm px-3 py-1.5 rounded-lg text-white cursor-pointer no-underline"
+              :style="{ background: 'linear-gradient(135deg, var(--primary), var(--primary-light))' }"
+            >{{ showTaskForm ? '收起' : '+ 新建任务' }}</button>
           </div>
-          <button
-            disabled
-            class="text-sm px-3 py-1.5 rounded-lg border cursor-not-allowed"
-            :style="{ borderColor: 'var(--border)', color: 'var(--text-muted)' }"
-          >+ 添加技能</button>
-        </div>
 
-        <ul class="m-0 p-0 list-none">
-          <li
-            v-for="s in skills"
-            :key="s.id"
-            class="px-5 py-3.5 border-b last:border-b-0 flex items-center gap-3"
-            :style="{ borderColor: 'var(--border)' }"
-          >
-            <div class="flex-1 min-w-0">
+          <!-- 新建任务内联表单（mock 提交） -->
+          <div v-if="showTaskForm" class="px-5 py-4 border-b space-y-2.5" :style="{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-secondary)' }">
+            <input
+              v-model="taskForm.name"
+              placeholder="任务名称（如：每日法规快报）"
+              class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+              :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
+            />
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="opt in scheduleOptions"
+                :key="opt"
+                @click="taskForm.schedule = opt"
+                class="text-xs px-2.5 py-1 rounded-full border cursor-pointer"
+                :style="taskForm.schedule === opt
+                  ? { borderColor: 'var(--accent)', color: 'var(--nav-active)', backgroundColor: 'rgba(37, 99, 235, 0.12)' }
+                  : { borderColor: 'var(--border)', color: 'var(--text-muted)' }"
+              >{{ opt }}</button>
+            </div>
+            <textarea
+              v-model="taskForm.instruction"
+              rows="2"
+              placeholder="到点执行的指令（如：检索最新法规并生成摘要）"
+              class="w-full px-3 py-2 rounded-lg border text-sm outline-none resize-none"
+              :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
+            ></textarea>
+            <button
+              @click="addTask"
+              class="w-full py-2 rounded-lg text-sm font-semibold text-white cursor-pointer"
+              :style="{ background: 'linear-gradient(135deg, var(--primary), var(--primary-light))' }"
+            >创建任务</button>
+          </div>
+
+          <ul class="m-0 p-0 list-none">
+            <li
+              v-for="t in tasks"
+              :key="t.id"
+              class="px-5 py-3.5 border-b last:border-b-0 flex items-center gap-3"
+              :style="{ borderColor: 'var(--border)' }"
+            >
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-medium" :style="{ color: t.enabled ? 'var(--text)' : 'var(--text-muted)' }">{{ t.name }}</span>
+                  <span
+                    class="text-xs px-2 py-0.5 rounded-md"
+                    :style="{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }"
+                  >{{ t.schedule }}</span>
+                  <span
+                    class="text-xs px-2 py-0.5 rounded-md"
+                    :style="t.last_result === 'success'
+                      ? { backgroundColor: 'rgba(47, 133, 90, 0.12)', color: '#2f855a' }
+                      : t.last_result === 'failed'
+                        ? { backgroundColor: 'rgba(220, 38, 38, 0.1)', color: '#dc2626' }
+                        : { backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)' }"
+                  >{{ resultLabel[t.last_result] }}</span>
+                </div>
+                <p class="text-xs m-0 mt-1 truncate" :style="{ color: 'var(--text-muted)' }">
+                  {{ t.instruction }} · 下次：{{ t.next_run }}
+                </p>
+              </div>
+              <!-- 启停开关 -->
+              <button
+                @click="toggleTask(t)"
+                class="w-9 h-5 rounded-full relative shrink-0 cursor-pointer border-0 transition-colors"
+                :style="{ backgroundColor: t.enabled ? 'var(--primary-light)' : 'var(--bg-tertiary)' }"
+                :title="t.enabled ? '暂停任务' : '启用任务'"
+              >
+                <span
+                  class="absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-all"
+                  :style="{ left: t.enabled ? '18px' : '3px', boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }"
+                ></span>
+              </button>
+              <button
+                @click="removeTask(t)"
+                class="text-xs px-1.5 cursor-pointer shrink-0 border-0 bg-transparent"
+                :style="{ color: 'var(--text-muted)' }"
+                title="删除任务"
+              >✕</button>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </template>
+
+    <!-- ==================== 技能连接器视图（三 tab） ==================== -->
+    <template v-else>
+      <section class="max-w-4xl mx-auto px-4 pt-12 pb-6">
+        <div
+          class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium tracking-wider uppercase mb-4"
+          :style="{ backgroundColor: 'rgba(37, 99, 235, 0.12)', color: 'var(--nav-active)', border: '1px solid rgba(37, 99, 235, 0.3)' }"
+        >
+          <span class="w-1.5 h-1.5 rounded-full" :style="{ backgroundColor: 'var(--accent)' }"></span>
+          GraphClaw · 技能连接器 <span class="normal-case">BETA</span>
+        </div>
+        <h1 class="font-serif text-3xl font-bold m-0" :style="{ color: 'var(--text)' }">给 Agent 装上能力</h1>
+        <p class="text-sm mt-2 mb-0" :style="{ color: 'var(--text-secondary)' }">
+          Skills、MCP 连接器与插件装上即用，主页对话与定时任务都可挂载。
+        </p>
+
+        <!-- 三 tab（Trae 市场式）+ 右侧搜索框 -->
+        <div class="flex items-end justify-between mt-6 border-b" :style="{ borderColor: 'var(--border)' }">
+          <div class="flex items-center gap-1">
+            <button
+              v-for="t in tabMeta"
+              :key="t.key"
+              @click="skillTab = t.key"
+              class="px-4 py-2.5 text-sm cursor-pointer bg-transparent border-0 border-b-2 -mb-px transition-colors"
+              :style="skillTab === t.key
+                ? { color: 'var(--nav-active)', borderColor: 'var(--accent)', fontWeight: 600 }
+                : { color: 'var(--text-muted)', borderColor: 'transparent' }"
+            >
+              {{ t.label }}
+              <span
+                class="inline-block ml-1.5 px-1.5 rounded-full text-xs align-middle"
+                :style="skillTab === t.key
+                  ? { backgroundColor: 'rgba(37, 99, 235, 0.15)', color: 'var(--nav-active)' }
+                  : { backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)' }"
+              >{{ t.on }}/{{ t.total }}</span>
+            </button>
+          </div>
+          <input
+            v-model="search"
+            placeholder="搜索名称或描述…"
+            class="w-44 px-3 py-1.5 rounded-lg border text-xs outline-none mb-1.5"
+            :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)', color: 'var(--text)' }"
+          />
+        </div>
+      </section>
+
+      <section class="max-w-4xl mx-auto px-4 pb-14">
+        <!-- 搜索无结果 -->
+        <p v-if="!shownConnectors.length" class="py-10 text-center text-sm m-0" :style="{ color: 'var(--text-muted)' }">
+          没有匹配「{{ search }}」的连接器
+        </p>
+
+        <!-- MCP tab 分本地/远程两组；其他 tab 单组渲染 -->
+        <template v-for="g in (skillTab === 'mcp' ? mcpGroups : [{ key: 'all', label: '', items: shownConnectors }])" :key="g.key">
+          <div v-if="g.label" class="flex items-baseline gap-2 mt-6 first:mt-0">
+            <h3 class="text-sm font-semibold m-0" :style="{ color: 'var(--text)' }">{{ g.label }}</h3>
+            <span class="text-xs" :style="{ color: 'var(--text-muted)' }">{{ g.hint }} · {{ g.items.length }} 个</span>
+          </div>
+
+          <!-- 卡片网格（Trae 市场卡片风） -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" :class="g.label ? 'mt-3' : 'mt-4'">
+            <div
+              v-for="c in g.items"
+              :key="c.id"
+              class="rounded-xl px-4 py-3.5 transition-colors"
+              :style="{
+                backgroundColor: 'var(--bg)',
+                border: c.enabled ? '1.5px solid var(--accent-light)' : '1px solid var(--border)',
+              }"
+            >
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-medium" :style="{ color: s.enabled ? 'var(--text)' : 'var(--text-muted)' }">{{ s.name }}</span>
+                <span class="text-sm font-semibold" :style="{ color: c.enabled ? 'var(--text)' : 'var(--text-secondary)' }">{{ c.name }}</span>
                 <span
                   class="text-xs px-2 py-0.5 rounded-md font-medium"
-                  :style="typeStyle[s.type]"
-                >{{ s.type }}</span>
+                  :style="{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }"
+                >{{ c.type }}</span>
+                <span
+                  v-if="c.scope"
+                  class="text-xs px-1.5 py-0.5 rounded"
+                  :style="{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--text-muted)' }"
+                >{{ scopeLabel[c.scope] }}</span>
               </div>
-              <p class="text-xs m-0 mt-1" :style="{ color: 'var(--text-muted)' }">{{ s.desc }}</p>
+              <p class="text-xs leading-relaxed m-0 mt-1.5" :style="{ color: 'var(--text-muted)' }">{{ c.desc }}</p>
+              <div class="flex items-center justify-between mt-3">
+                <span class="text-xs" :style="{ color: c.enabled ? 'var(--text)' : 'var(--text-muted)' }">{{ c.enabled ? '已启用' : '未启用' }}</span>
+                <button
+                  @click="toggleConnector(c)"
+                  class="w-9 h-5 rounded-full relative shrink-0 cursor-pointer border-0 transition-colors"
+                  :style="{ backgroundColor: c.enabled ? 'var(--primary-light)' : 'var(--bg-tertiary)' }"
+                  :title="c.enabled ? '停用' : '启用'"
+                >
+                  <span
+                    class="absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-all"
+                    :style="{ left: c.enabled ? '18px' : '3px', boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }"
+                  ></span>
+                </button>
+              </div>
             </div>
-            <button
-              @click="toggleSkill(s)"
-              class="w-9 h-5 rounded-full relative shrink-0 cursor-pointer border-0 transition-colors"
-              :style="{ backgroundColor: s.enabled ? 'var(--primary-light)' : 'var(--bg-tertiary)' }"
-              :title="s.enabled ? '停用技能' : '启用技能'"
-            >
-              <span
-                class="absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-all"
-                :style="{ left: s.enabled ? '18px' : '3px', boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }"
-              ></span>
-            </button>
-          </li>
-        </ul>
-      </div>
-    </section>
+          </div>
+        </template>
+
+        <div class="rounded-xl px-5 py-4 mt-7" :style="{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)' }">
+          <p class="text-xs m-0" :style="{ color: 'var(--text-muted)' }">
+            装上即用 · 主页对话与定时任务均可挂载 · TODO-BE: GET/PATCH /api/v1/graphclaw/skills
+          </p>
+        </div>
+      </section>
+    </template>
   </div>
 </template>

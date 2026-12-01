@@ -98,7 +98,7 @@ const employees = [
               :style="{
                 background: e.online ? 'linear-gradient(135deg, var(--primary), var(--primary-light))' : 'var(--bg-tertiary)',
                 color: e.online ? '#fff' : 'var(--text-muted)',
-                boxShadow: e.online ? '0 4px 12px rgba(26, 54, 93, 0.25)' : 'none'
+                boxShadow: e.online ? '0 4px 12px rgba(0, 0, 0, 0.25)' : 'none'
               }"
             >{{ e.initial }}</div>
             <div class="flex-1 min-w-0">
@@ -140,7 +140,7 @@ const employees = [
               :key="t"
               class="text-xs px-2 py-0.5 rounded-md font-medium"
               :style="t.includes('LangGraph')
-                ? { backgroundColor: 'rgba(44, 82, 130, 0.12)', color: 'var(--primary-light)' }
+                ? { backgroundColor: 'rgba(0, 0, 0, 0.12)', color: 'var(--primary-light)' }
                 : { backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }"
             >{{ t }}</span>
           </div>

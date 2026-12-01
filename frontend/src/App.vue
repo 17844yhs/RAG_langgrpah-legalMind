@@ -7,12 +7,10 @@ import ThemeToggle from './components/ThemeToggle.vue'
 const auth = useAuthStore()
 const route = useRoute()
 
-// 四态上下文：'/' 工作台全屏侧栏；/agents 员工名册（顶栏无法律菜单）；
-// /graphclaw 是 GraphClaw；其余业务页归属"法律员工"
+// 上下文两态：工作台（'/' 及嵌套子视图 /graphclaw /agents——侧栏常驻，
+// 无全局顶栏）；其余业务页归属"法律员工"（含法律导航 + ←工作台返回）
 const context = computed(() => {
-  if (route.path === '/') return 'workbench'
-  if (route.path.startsWith('/agents')) return 'roster'
-  if (route.path.startsWith('/graphclaw')) return 'graphclaw'
+  if (route.path === '/' || route.path.startsWith('/agents') || route.path.startsWith('/graphclaw')) return 'workbench'
   return 'legal'
 })
 

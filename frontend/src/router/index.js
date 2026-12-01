@@ -2,24 +2,28 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
   {
+    // 工作台为父路由：graphclaw / agents 作为嵌套子视图渲染在
+    // Workbench 内容区（侧栏常驻，不整页跳转）
     path: '/',
     name: 'Workbench',
     component: () => import('../views/Workbench.vue'),
+    children: [
+      {
+        path: 'graphclaw',
+        name: 'GraphClaw',
+        component: () => import('../views/GraphClaw.vue'),
+      },
+      {
+        path: 'agents',
+        name: 'Employees',
+        component: () => import('../views/Employees.vue'),
+      },
+    ],
   },
   {
     path: '/legal',
     name: 'LegalHome',
     component: () => import('../views/Home.vue'),
-  },
-  {
-    path: '/graphclaw',
-    name: 'GraphClaw',
-    component: () => import('../views/GraphClaw.vue'),
-  },
-  {
-    path: '/agents',
-    name: 'Employees',
-    component: () => import('../views/Employees.vue'),
   },
   {
     path: '/login',

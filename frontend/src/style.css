@@ -1,20 +1,21 @@
 @import 'tailwindcss';
 
 :root {
-  --primary: #1a365d;
-  --primary-light: #2c5282;
-  --primary-dark: #0f2440;
-  --accent: #c9a84c;
-  --accent-light: #e8d48b;
+  /* 中性灰白面板 + 克制的品牌蓝点缀（按钮/选中/链接），呼应 Trae 的用色逻辑 */
+  --primary: #2563eb;
+  --primary-light: #3b82f6;
+  --primary-dark: #1d4ed8;
+  --accent: #2563eb;
+  --accent-light: #93c5fd;
   --bg: #ffffff;
-  --bg-secondary: #f7f8fa;
-  --bg-tertiary: #edf0f5;
-  --text: #1a202c;
-  --text-secondary: #4a5568;
-  --text-muted: #a0aec0;
-  --border: #e2e8f0;
+  --bg-secondary: #f7f7f8;
+  --bg-tertiary: #ececee;
+  --text: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #a1a1aa;
+  --border: #e4e4e7;
   --header-bg: rgba(255, 255, 255, 0.88);
-  --nav-active: #9a7b2f;
+  --nav-active: #2563eb;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
   --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.1);
@@ -22,20 +23,20 @@
 
 /* 暗色主题：由 main.js 初始化时在 <html> 上写 data-theme（用户手动切换或跟随系统偏好） */
 :root[data-theme='dark'] {
-    --primary: #2c5282;
-    --primary-light: #4299e1;
-    --primary-dark: #1a365d;
-    --accent: #d4af37;
-    --accent-light: #e8d48b;
-    --bg: #0f141e;
-    --bg-secondary: #1a202c;
-    --bg-tertiary: #2d3748;
-    --text: #e2e8f0;
-    --text-secondary: #a0aec0;
-    --text-muted: #718096;
-    --border: #2d3748;
-    --header-bg: rgba(15, 20, 30, 0.85);
-    --nav-active: #e8d48b;
+    --primary: #3b82f6;
+    --primary-light: #60a5fa;
+    --primary-dark: #2563eb;
+    --accent: #60a5fa;
+    --accent-light: #3b82f6;
+    --bg: #141416;
+    --bg-secondary: #1c1c1f;
+    --bg-tertiary: #29292d;
+    --text: #e8e8ea;
+    --text-secondary: #a1a1aa;
+    --text-muted: #6e6e73;
+    --border: #2a2a2e;
+    --header-bg: rgba(20, 20, 22, 0.85);
+    --nav-active: #93c5fd;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
     --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.3);
     --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.4);
@@ -59,7 +60,7 @@
 /* 当前路由高亮：金色文字 + 淡金底，呼应品牌强调色 */
 .nav-link.router-link-active {
   color: var(--nav-active);
-  background: rgba(212, 175, 55, 0.12);
+  background: rgba(37, 99, 235, 0.12);
   font-weight: 500;
 }
 
@@ -96,8 +97,8 @@ body {
   padding: 1rem;
   /* 淡蓝+淡金双光晕铺底，克制不抢卡片 */
   background:
-    radial-gradient(1100px 560px at 72% -8%, rgba(26, 54, 93, 0.07), transparent 60%),
-    radial-gradient(880px 480px at 8% 108%, rgba(201, 168, 76, 0.10), transparent 62%),
+    radial-gradient(1100px 560px at 72% -8%, rgba(0, 0, 0, 0.07), transparent 60%),
+    radial-gradient(880px 480px at 8% 108%, rgba(37, 99, 235, 0.10), transparent 62%),
     var(--bg);
 }
 
@@ -125,7 +126,7 @@ body {
   font-family: 'Noto Serif SC', Georgia, serif;
   font-size: 1.5rem;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(26, 54, 93, 0.25);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
 }
 
 .auth-title {
@@ -155,7 +156,7 @@ body {
 .auth-input:focus {
   border-color: var(--primary-light);
   background: var(--bg);
-  box-shadow: 0 0 0 3px rgba(44, 82, 130, 0.12);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.12);
 }
 
 .auth-btn {
@@ -168,12 +169,12 @@ body {
   font-size: 0.875rem;
   cursor: pointer;
   background: linear-gradient(135deg, var(--primary), var(--primary-light));
-  box-shadow: 0 4px 12px rgba(26, 54, 93, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
 }
 
 .auth-btn:hover:not(:disabled) {
-  box-shadow: 0 6px 18px rgba(26, 54, 93, 0.32);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
 }
 
 .auth-btn:active:not(:disabled) {
