@@ -21,6 +21,12 @@ _ALPHABET = "".join(
     c for c in string.ascii_uppercase + string.digits if c not in "O0I1L"
 )
 
+# ── IP 频控/锁定（防刷题 + 防爆破，固定窗口计数器：INCR + 首次 EXPIRE）──
+CAPTCHA_ISSUE_LIMIT = 10      # 每 IP 每分钟发题上限（人类刷新几次足够，脚本刷不动）
+CAPTCHA_FAIL_LIMIT = 5        # 失败计数窗口内校验失败上限
+CAPTCHA_FAIL_WINDOW = 900     # 失败计数窗口：15min
+CAPTCHA_LOCK_SECONDS = 900    # 触发后锁定：15min（到期自动解锁）
+
 _state = {"client": None}
 
 
@@ -73,3 +79,36 @@ async def verify_captcha(captcha_id: str, user_input: str) -> bool:
     if code is None:
         return False
     return user_input.strip().upper() == code.decode().upper()
+
+
+async def captcha_issue_allowed(ip: str) -> bool:
+    """发题频控：每 IP 每分钟 CAPTCHA_ISSUE_LIMIT 次，超限 False（429）"""
+    key = f"ratelimit:captcha_issue:{ip}"
+    client = _get_client()
+    n = await client.incr(key)
+    if n == 1:
+        await client.expire(key, 60)
+    return n <= CAPTCHA_ISSUE_LIMIT
+
+
+async def captcha_locked(ip: str) -> bool:
+    """锁定期内 True（验证码校验与发题都拒绝，到期 Redis EXPIRE 自动解锁）"""
+    return await _get_client().get(f"ratelimit:captcha_lock:{ip}") is not None
+
+
+async def record_captcha_fail(ip: str) -> None:
+    """校验失败记一笔：窗口内达 CAPTCHA_FAIL_LIMIT 即落锁并清空计数
+    （锁定期内的失败不再累计，解锁后重新数 5 次——持续爆破持续锁）"""
+    key = f"ratelimit:captcha_fail:{ip}"
+    client = _get_client()
+    n = await client.incr(key)
+    if n == 1:
+        await client.expire(key, CAPTCHA_FAIL_WINDOW)
+    if n >= CAPTCHA_FAIL_LIMIT:
+        await client.set(f"ratelimit:captcha_lock:{ip}", "1", ex=CAPTCHA_LOCK_SECONDS)
+        await client.delete(key)
+
+
+async def clear_captcha_fail(ip: str) -> None:
+    """校验成功即清零失败计数（正常用户偶尔手滑不会累积）"""
+    await _get_client().delete(f"ratelimit:captcha_fail:{ip}")

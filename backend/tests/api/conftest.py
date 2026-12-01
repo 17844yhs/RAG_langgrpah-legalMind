@@ -54,11 +54,15 @@ def _fresh_captcha_client():
 
 @pytest.fixture
 def redis_available():
-    """Redis 不可达时跳过验证码相关测试（验证码 fail-closed，必须真 Redis）"""
+    """Redis 不可达时跳过验证码相关测试（验证码 fail-closed，必须真 Redis）；
+    每测清空 ratelimit:* 计数——测试 IP 固定为 testclient，不清会互相污染"""
     try:
-        _redis_sync().ping()
+        r = _redis_sync()
+        r.ping()
     except Exception:
         pytest.skip("Redis 不可达，跳过验证码相关测试")
+    for k in r.scan_iter("ratelimit:*"):
+        r.delete(k)
     yield
 
 

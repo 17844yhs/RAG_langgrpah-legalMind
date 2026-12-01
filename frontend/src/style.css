@@ -88,6 +88,127 @@ body {
   font-family: 'Noto Serif SC', Georgia, 'Times New Roman', serif;
 }
 
+/* ── 认证页（登录/注册）：主题感知，深蓝+金品牌语言 ── */
+.auth-page {
+  min-height: calc(100vh - 3.5rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  /* 淡蓝+淡金双光晕铺底，克制不抢卡片 */
+  background:
+    radial-gradient(1100px 560px at 72% -8%, rgba(26, 54, 93, 0.07), transparent 60%),
+    radial-gradient(880px 480px at 8% 108%, rgba(201, 168, 76, 0.10), transparent 62%),
+    var(--bg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 26rem;
+  padding: 2.5rem 2rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-lg);
+}
+
+/* 品牌徽标：深蓝渐变圆角底 + serif「法」字 */
+.auth-badge {
+  width: 3rem;
+  height: 3rem;
+  margin: 0 auto 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, var(--primary), var(--primary-light));
+  color: #fff;
+  font-family: 'Noto Serif SC', Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(26, 54, 93, 0.25);
+}
+
+.auth-title {
+  font-family: 'Noto Serif SC', Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text);
+}
+
+.auth-input {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  outline: none;
+  background: var(--bg-secondary);
+  color: var(--text);
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+.auth-input::placeholder {
+  color: var(--text-muted);
+}
+
+.auth-input:focus {
+  border-color: var(--primary-light);
+  background: var(--bg);
+  box-shadow: 0 0 0 3px rgba(44, 82, 130, 0.12);
+}
+
+.auth-btn {
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  border: none;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--primary), var(--primary-light));
+  box-shadow: 0 4px 12px rgba(26, 54, 93, 0.25);
+  transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
+}
+
+.auth-btn:hover:not(:disabled) {
+  box-shadow: 0 6px 18px rgba(26, 54, 93, 0.32);
+}
+
+.auth-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.auth-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-captcha-img {
+  /* 42px = auth-input 实际渲染高度（padding 20 + line-height 20 + border 2），严丝合缝 */
+  height: 2.625rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: opacity 0.15s, box-shadow 0.15s;
+}
+
+.auth-captcha-img:hover {
+  opacity: 0.82;
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-error {
+  font-size: 0.875rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.625rem;
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+
 #app {
   min-height: 100vh;
 }

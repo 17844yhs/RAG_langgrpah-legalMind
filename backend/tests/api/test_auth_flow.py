@@ -101,6 +101,39 @@ async def test_captcha_endpoint_returns_image(client, get_captcha):
     assert body["image"].startswith("data:image/png;base64,")
 
 
+async def test_captcha_issue_rate_limited(client, get_captcha):
+    """发题频控：每 IP 每分钟 10 次，第 11 次 → 429 SYS_003"""
+    for _ in range(10):
+        resp = await client.get("/api/v1/auth/captcha")
+        assert resp.status_code == 200
+    resp = await client.get("/api/v1/auth/captcha")
+    assert resp.status_code == 429
+    assert resp.json()["code"] == "SYS_003"
+
+
+async def test_captcha_fail_lockout(client, get_captcha):
+    """失败锁定端到端：5 次错码 → 锁 15min → 携带锁前预取的正确答案也 429，
+    且锁定期内发题同样 429（爆破者拿不到新题）"""
+    pre_lock_pair = await get_captcha(client)  # 锁前预取（锁定后无法领新题）
+
+    # 5 次错码（每次领真题再故意答错——错码同题即焚）
+    for _ in range(5):
+        pair = await get_captcha(client)
+        resp = await client.post("/api/v1/auth/register",
+                                 json={**_creds(), **pair, "captcha_code": "XXXX"})
+        assert resp.status_code == 400
+        assert resp.json()["code"] == "AUTH_007"
+
+    # 第 6 次：锁前预取的题 + 正确答案，也 429（锁定先于验证）
+    resp = await client.post("/api/v1/auth/register", json={**_creds(), **pre_lock_pair})
+    assert resp.status_code == 429
+    assert resp.json()["code"] == "SYS_003"
+
+    # 锁定期内发题也拒绝
+    resp = await client.get("/api/v1/auth/captcha")
+    assert resp.status_code == 429
+
+
 async def test_protected_endpoint_without_token(client):
     """无 Bearer token → 401 AUTH_001（Problem Details 格式）"""
     resp = await client.post("/api/v1/chat/stream", json={"message": "你好"})

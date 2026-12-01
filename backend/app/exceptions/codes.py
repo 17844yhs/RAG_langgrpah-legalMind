@@ -13,6 +13,7 @@ class ErrorCode(str, Enum):
     # ── 系统（SYS）──
     SYS_INTERNAL = "SYS_001"      # 未捕获异常兜底，对外只回 traceId
     SYS_VALIDATION = "SYS_002"    # 请求参数校验失败（Pydantic）
+    SYS_RATE_LIMITED = "SYS_003"  # 频控触发（如验证码发题/失败锁定），429
 
     # ── 认证（AUTH）──
     AUTH_NOT_LOGGED_IN = "AUTH_001"
@@ -38,6 +39,7 @@ class ErrorCode(str, Enum):
 _CODE_META: dict[ErrorCode, tuple[int, str]] = {
     ErrorCode.SYS_INTERNAL: (500, "服务器内部错误"),
     ErrorCode.SYS_VALIDATION: (400, "请求参数错误"),
+    ErrorCode.SYS_RATE_LIMITED: (429, "请求过于频繁，请稍后再试"),
     ErrorCode.AUTH_NOT_LOGGED_IN: (401, "未登录"),
     ErrorCode.AUTH_INVALID_TOKEN: (401, "无效的认证凭证"),
     ErrorCode.AUTH_USER_NOT_FOUND: (401, "用户不存在"),

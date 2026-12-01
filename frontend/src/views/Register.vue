@@ -21,8 +21,8 @@ async function refreshCaptcha() {
     const c = await auth.getCaptcha()
     captchaId.value = c.captcha_id
     captchaImage.value = c.image
-  } catch {
-    // 验证码服务不可用时静默，提交时后端会兜底报错
+  } catch (e) {
+    error.value = e.response?.data?.detail || '验证码加载失败，请稍后重试'
   } finally {
     captchaCode.value = ''
   }
@@ -60,95 +60,57 @@ async function handleRegister() {
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-8">
-    <div class="w-full max-w-sm p-8 rounded-2xl border" :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)' }">
-      <h2 class="text-2xl font-bold text-center mb-2" :style="{ color: 'var(--text)' }">创建账号</h2>
-      <p class="text-sm text-center mb-6" :style="{ color: 'var(--text-secondary)' }">注册法律咨询助手账号</p>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-badge">法</div>
+      <h2 class="auth-title mb-1.5">创建账号</h2>
+      <p class="text-sm text-center mb-7" :style="{ color: 'var(--text-secondary)' }">注册法律咨询助手账号</p>
 
       <form @submit.prevent="handleRegister" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">用户名 <span class="text-red-500">*</span></label>
-          <input
-            v-model="username"
-            type="text"
-            placeholder="请输入用户名"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-          />
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">用户名 <span class="text-red-500">*</span></label>
+          <input v-model="username" type="text" placeholder="请输入用户名" class="auth-input" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">邮箱 <span class="text-red-500">*</span></label>
-          <input
-            v-model="email"
-            type="email"
-            placeholder="请输入邮箱"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-          />
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">邮箱 <span class="text-red-500">*</span></label>
+          <input v-model="email" type="email" placeholder="请输入邮箱" class="auth-input" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">密码 <span class="text-red-500">*</span></label>
-          <input
-            v-model="password"
-            type="password"
-            placeholder="请输入密码"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-          />
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">密码 <span class="text-red-500">*</span></label>
+          <input v-model="password" type="password" placeholder="请输入密码" class="auth-input" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">昵称</label>
-          <input
-            v-model="nickname"
-            type="text"
-            placeholder="选填"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-          />
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">昵称</label>
+          <input v-model="nickname" type="text" placeholder="选填" class="auth-input" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">验证码 <span class="text-red-500">*</span></label>
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">验证码 <span class="text-red-500">*</span></label>
           <div class="flex gap-2">
-            <input
-              v-model="captchaCode"
-              type="text"
-              maxlength="4"
-              placeholder="不区分大小写"
-              class="flex-1 min-w-0 px-3 py-2 rounded-lg border text-sm outline-none"
-              :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-            />
+            <input v-model="captchaCode" type="text" maxlength="4" placeholder="不区分大小写" class="auth-input flex-1 min-w-0" />
             <img
               v-if="captchaImage"
               :src="captchaImage"
               alt="验证码"
               title="看不清？点击刷新"
-              class="h-10 rounded-lg border cursor-pointer"
-              :style="{ borderColor: 'var(--border)' }"
+              class="auth-captcha-img"
               @click="refreshCaptcha"
             />
           </div>
         </div>
 
-        <div v-if="error" class="text-sm p-3 rounded-lg" style="color: #dc2626; background-color: rgba(220, 38, 38, 0.1);">
-          {{ error }}
-        </div>
+        <div v-if="error" class="auth-error">{{ error }}</div>
 
-        <button
-          type="submit"
-          :disabled="loading"
-          class="w-full py-2.5 rounded-lg text-white font-medium text-sm transition-opacity disabled:opacity-50 cursor-pointer"
-          :style="{ backgroundColor: 'var(--primary)' }"
-        >
-          {{ loading ? '注册中...' : '注册' }}
+        <button type="submit" :disabled="loading" class="auth-btn">
+          {{ loading ? '注册中...' : '注 册' }}
         </button>
       </form>
 
       <p class="text-sm text-center mt-6" :style="{ color: 'var(--text-secondary)' }">
-        已有账号？<router-link to="/login" class="font-medium" :style="{ color: 'var(--primary)' }">立即登录</router-link>
+        已有账号？<router-link to="/login" class="font-medium hover:underline" :style="{ color: 'var(--primary-light)' }">立即登录</router-link>
       </p>
     </div>
   </div>

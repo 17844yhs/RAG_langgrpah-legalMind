@@ -20,8 +20,8 @@ async function refreshCaptcha() {
     const c = await auth.getCaptcha()
     captchaId.value = c.captcha_id
     captchaImage.value = c.image
-  } catch {
-    // 验证码服务不可用时静默，提交时后端会兜底报错
+  } catch (e) {
+    error.value = e.response?.data?.detail || '验证码加载失败，请稍后重试'
   } finally {
     captchaCode.value = ''
   }
@@ -58,75 +58,48 @@ async function handleLogin() {
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4">
-    <div class="w-full max-w-sm p-8 rounded-2xl border" :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)' }">
-      <h2 class="text-2xl font-bold text-center mb-2" :style="{ color: 'var(--text)' }">欢迎回来</h2>
-      <p class="text-sm text-center mb-6" :style="{ color: 'var(--text-secondary)' }">登录您的法律咨询助手账号</p>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-badge">法</div>
+      <h2 class="auth-title mb-1.5">欢迎回来</h2>
+      <p class="text-sm text-center mb-7" :style="{ color: 'var(--text-secondary)' }">登录您的法律咨询助手账号</p>
 
       <form @submit.prevent="handleLogin" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">用户名</label>
-          <input
-            v-model="username"
-            type="text"
-            placeholder="请输入用户名"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none transition-colors"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-            @focus="$el.style.borderColor = 'var(--primary)'"
-          />
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">用户名</label>
+          <input v-model="username" type="text" placeholder="请输入用户名" class="auth-input" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">密码</label>
-          <input
-            v-model="password"
-            type="password"
-            placeholder="请输入密码"
-            class="w-full px-3 py-2 rounded-lg border text-sm outline-none transition-colors"
-            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-          />
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">密码</label>
+          <input v-model="password" type="password" placeholder="请输入密码" class="auth-input" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1" :style="{ color: 'var(--text)' }">验证码</label>
+          <label class="block text-sm font-medium mb-1.5" :style="{ color: 'var(--text)' }">验证码</label>
           <div class="flex gap-2">
-            <input
-              v-model="captchaCode"
-              type="text"
-              maxlength="4"
-              placeholder="不区分大小写"
-              class="flex-1 min-w-0 px-3 py-2 rounded-lg border text-sm outline-none transition-colors"
-              :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-            />
+            <input v-model="captchaCode" type="text" maxlength="4" placeholder="不区分大小写" class="auth-input flex-1 min-w-0" />
             <img
               v-if="captchaImage"
               :src="captchaImage"
               alt="验证码"
               title="看不清？点击刷新"
-              class="h-10 rounded-lg border cursor-pointer"
-              :style="{ borderColor: 'var(--border)' }"
+              class="auth-captcha-img"
               @click="refreshCaptcha"
             />
           </div>
         </div>
 
-        <div v-if="error" class="text-sm p-3 rounded-lg" style="color: #dc2626; background-color: rgba(220, 38, 38, 0.1);">
-          {{ error }}
-        </div>
+        <div v-if="error" class="auth-error">{{ error }}</div>
 
-        <button
-          type="submit"
-          :disabled="loading"
-          class="w-full py-2.5 rounded-lg text-white font-medium text-sm transition-opacity disabled:opacity-50 cursor-pointer"
-          :style="{ backgroundColor: 'var(--primary)' }"
-        >
-          {{ loading ? '登录中...' : '登录' }}
+        <button type="submit" :disabled="loading" class="auth-btn">
+          {{ loading ? '登录中...' : '登 录' }}
         </button>
       </form>
 
       <p class="text-sm text-center mt-6" :style="{ color: 'var(--text-secondary)' }">
         还没有账号？
-        <router-link to="/register" class="font-medium" :style="{ color: 'var(--primary)' }">立即注册</router-link>
+        <router-link to="/register" class="font-medium hover:underline" :style="{ color: 'var(--primary-light)' }">立即注册</router-link>
       </p>
     </div>
   </div>
